@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2048 游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #faf8ef 0%, #f4f1e8 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            font-size: 48px;
+            color: #776e65;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
+        }
+
+        .score-container {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-bottom: 15px;
+        }
+
+        .score-box {
+            background: #bbada0;
+            padding: 10px 25px;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+        }
+
+        .score-box span {
+            display: block;
+            font-size: 12px;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+
+        .score-box strong {
+            font-size: 24px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            background: #8f7a66;
+            color: #f9f6f2;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background: #9f8a76;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        .game-container {
+            background: #bbada0;
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.15);
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(4, 100px);
+            grid-template-rows: repeat(4, 100px);
+            gap: 15px;
+        }
+
+        .tile {
+            width: 100px;
+            height: 100px;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 32px;
+            font-weight: bold;
+            transition: all 0.15s ease;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+        }
+
+        .tile.new {
+            animation: appear 0.2s ease;
+        }
+
+        .tile.merged {
+            animation: pop 0.2s ease;
+        }
+
+        @keyframes appear {
+            0% {
+                opacity: 0;
+                transform: scale(0);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        @keyframes pop {
+            0% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.2);
+            }
+            100% {
+                transform: scale(1);
+            }
+        }
+
+        .instructions {
+            margin-top: 20px;
+            text-align: center;
+            color: #8f7a66;
+            line-height: 1.6;
+        }
+
+        .instructions p {
+            margin: 5px 0;
+        }
+
+        .key {
+            display: inline-block;
+            background: #d6cdc4;
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin: 0 2px;
+        }
+
+        .message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255, 255, 255, 0.95);
+            padding: 40px 60px;
+            border-radius: 15px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            text-align: center;
+            display: none;
+            z-index: 1000;
+        }
+
+        .message.show {
+            display: block;
+            animation: fadeIn 0.3s ease;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .message h2 {
+            font-size: 36px;
+            margin-bottom: 20px;
+        }
+
+        .message.win h2 {
+            color: #edc22e;
+        }
+
+        .message.lose h2 {
+            color: #8f7a66;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: none;
+            z-index: 999;
+        }
+
+        .overlay.show {
+            display: block;
+        }
+
+        .arrow-keys {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+            margin-top: 10px;
+        }
+
+        .arrow-row {
+            display: flex;
+            gap: 5px;
+        }
+
+        .arrow {
+            width: 40px;
+            height: 40px;
+            background: #d6cdc4;
+            border-radius: 6px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 20px;
+            color: #776e65;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>2048</h1>
+        <div class="score-container">
+            <div class="score-box">
+                <span>得分</span>
+                <strong id="score">0</strong>
+            </div>
+            <div class="score-box">
+                <span>最高分</span>
+                <strong id="best-score">0</strong>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button onclick="newGame()">新游戏</button>
+        <button onclick="undoMove()">撤销</button>
+    </div>
+
+    <div class="game-container">
+        <div class="grid-container" id="grid">
+            <!-- 格子将通过JavaScript动态生成 -->
+        </div>
+    </div>
+
+    <div class="instructions">
+        <p><strong>游戏说明：</strong>使用方向键 <span class="key">↑</span> <span class="key">↓</span> <span class="key">←</span> <span class="key">→</span> 移动方块</p>
+        <p>或者使用 <span class="key">W</span> <span class="key">S</span> <span class="key">A</span> <span class="key">D</span> 键控制方向</p>
+        <p>相同数字的方块相撞时会合并，目标是得到 <strong>2048</strong>！</p>
+        <p style="margin-top: 10px; color: #9f8a76;">
+            <small>提示：当棋盘上有数字超过128时，会出现更大的随机数(8, 16, 32)增加挑战性！</small>
+        </p>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+    <div class="message" id="message">
+        <h2 id="message-title"></h2>
+        <p id="message-text"></p>
+        <button onclick="newGame()">再玩一次</button>
+    </div>
+
+    <script>
+        let bestScore = localStorage.getItem('bestScore') || 0;
+        document.getElementById('best-score').textContent = bestScore;
+
+        // 初始化游戏
+        async function initGame() {
+            const response = await fetch('/api/init', { method: 'POST' });
+            const data = await response.json();
+            renderGrid(data.tiles);
+            updateScore(data.score);
+        }
+
+        // 渲染格子
+        function renderGrid(tiles) {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            
+            tiles.forEach(tile => {
+                const div = document.createElement('div');
+                div.className = 'tile';
+                div.style.backgroundColor = tile.bg;
+                div.style.color = tile.color;
+                div.textContent = tile.value === 0 ? '' : tile.value;
+                grid.appendChild(div);
+            });
+        }
+
+        // 更新分数
+        function updateScore(score) {
+            document.getElementById('score').textContent = score;
+            if (score > bestScore) {
+                bestScore = score;
+                localStorage.setItem('bestScore', bestScore);
+                document.getElementById('best-score').textContent = bestScore;
+            }
+        }
+
+        // 移动
+        async function move(direction) {
+            const response = await fetch('/api/move', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ direction })
+            });
+            const data = await response.json();
+            
+            if (data.changed) {
+                renderGrid(data.tiles);
+                updateScore(data.score);
+                
+                if (data.win) {
+                    showMessage('win', '恭喜你赢了！', '你成功达到了2048！');
+                } else if (data.game_over) {
+                    showMessage('lose', '游戏结束', '没有可移动的方块了，再试一次吧！');
+                }
+            }
+        }
+
+        // 撤销
+        async function undoMove() {
+            const response = await fetch('/api/back', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                renderGrid(data.tiles);
+                updateScore(data.score);
+            }
+        }
+
+        // 新游戏
+        async function newGame() {
+            hideMessage();
+            await initGame();
+        }
+
+        // 显示消息
+        function showMessage(type, title, text) {
+            const overlay = document.getElementById('overlay');
+            const message = document.getElementById('message');
+            const titleEl = document.getElementById('message-title');
+            const textEl = document.getElementById('message-text');
+            
+            message.className = 'message show ' + type;
+            overlay.className = 'overlay show';
+            titleEl.textContent = title;
+            textEl.textContent = text;
+        }
+
+        // 隐藏消息
+        function hideMessage() {
+            const overlay = document.getElementById('overlay');
+            const message = document.getElementById('message');
+            
+            message.className = 'message';
+            overlay.className = 'overlay';
+        }
+
+        // 键盘事件监听
+        document.addEventListener('keydown', (e) => {
+            const keyMap = {
+                'ArrowUp': 'w',
+                'ArrowDown': 's',
+                'ArrowLeft': 'a',
+                'ArrowRight': 'd',
+                'w': 'w',
+                'W': 'w',
+                's': 's',
+                'S': 's',
+                'a': 'a',
+                'A': 'a',
+                'd': 'd',
+                'D': 'd'
+            };
+            
+            if (keyMap[e.key]) {
+                e.preventDefault();
+                move(keyMap[e.key]);
+            }
+            
+            // 撤销快捷键
+            if (e.key === 'b' || e.key === 'B' || e.key === 'z' && e.ctrlKey) {
+                e.preventDefault();
+                undoMove();
+            }
+            
+            // 新游戏快捷键
+            if (e.key === 'n' || e.key === 'N') {
+                e.preventDefault();
+                newGame();
+            }
+        });
+
+        // 页面加载时初始化游戏
+        window.onload = initGame;
+    </script>
+</body>
+</html>
