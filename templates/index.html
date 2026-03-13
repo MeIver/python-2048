@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2048 Game</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #faf8ef;
+            margin: 0;
+            padding: 20px;
+        }
+        h1 {
+            color: #776e65;
+            font-size: 80px;
+            margin: 10px 0;
+        }
+        .score-container {
+            background: #bbada0;
+            padding: 10px 20px;
+            border-radius: 5px;
+            color: white;
+            font-size: 25px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+        .game-container {
+            width: 460px;
+            height: 460px;
+            background-color: #bbada0;
+            border-radius: 6px;
+            padding: 15px;
+            position: relative;
+            box-sizing: border-box;
+        }
+        .grid-cell {
+            width: 100px;
+            height: 100px;
+            margin: 7.5px;
+            float: left;
+            border-radius: 3px;
+            background: rgba(238, 228, 218, 0.35);
+        }
+        .tile {
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border-radius: 3px;
+            font-size: 55px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: left 0.1s ease-in-out, top 0.1s ease-in-out;
+        }
+        .tile-2 { background: #eee4da; color: #776e65; }
+        .tile-4 { background: #ede0c8; color: #776e65; }
+        .tile-8 { background: #f2b179; color: #f9f6f2; }
+        .tile-16 { background: #f59563; color: #f9f6f2; }
+        .tile-32 { background: #f67c5f; color: #f9f6f2; }
+        .tile-64 { background: #f65e3b; color: #f9f6f2; }
+        .tile-128 { background: #edcf72; color: #f9f6f2; font-size: 45px; }
+        .tile-256 { background: #edcc61; color: #f9f6f2; font-size: 45px; }
+        .tile-512 { background: #edc850; color: #f9f6f2; font-size: 45px; }
+        .tile-1024 { background: #edc53f; color: #f9f6f2; font-size: 35px; }
+        .tile-2048 { background: #edc22e; color: #f9f6f2; font-size: 35px; }
+        .tile-super { background: #3c3a32; color: #f9f6f2; font-size: 30px; }
+        .message {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(238, 228, 218, 0.73);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 60px;
+            font-weight: bold;
+            color: #776e65;
+            z-index: 100;
+        }
+        .message button {
+            margin-top: 20px;
+            padding: 10px 20px;
+            font-size: 25px;
+            background: #8f7a66;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+        .instructions {
+            margin-top: 20px;
+            color: #776e65;
+            font-size: 18px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1>2048</h1>
+    <div class="score-container">
+        分数: <span id="score">0</span>
+    </div>
+    <div class="game-container">
+        {% for i in range(4) %}
+            {% for j in range(4) %}
+                <div class="grid-cell"></div>
+            {% endfor %}
+        {% endfor %}
+        <div id="tiles"></div>
+        <div id="message" class="message" style="display: none;"></div>
+    </div>
+    <div class="instructions">
+        使用方向键移动方块<br>
+        合并相同数字获得更高分数！
+    </div>
+
+    <script>
+        let gameState = null;
+        let score = 0;
+
+        function updateTiles(matrix) {
+            const tilesContainer = document.getElementById('tiles');
+            tilesContainer.innerHTML = '';
+            
+            for (let i = 0; i < 16; i++) {
+                const value = matrix[i];
+                if (value > 0) {
+                    const row = Math.floor(i / 4);
+                    const col = i % 4;
+                    const tile = document.createElement('div');
+                    tile.className = `tile tile-${value > 2048 ? 'super' : value}`;
+                    tile.textContent = value;
+                    tile.style.left = `${7.5 + col * 115}px`;
+                    tile.style.top = `${7.5 + row * 115}px`;
+                    tilesContainer.appendChild(tile);
+                }
+            }
+        }
+
+        function updateScore(newScore) {
+            score = newScore;
+            document.getElementById('score').textContent = score;
+        }
+
+        function showMessage(text, showButton = true) {
+            const message = document.getElementById('message');
+            message.innerHTML = `<div>${text}</div>`;
+            if (showButton) {
+                const button = document.createElement('button');
+                button.textContent = '再来一局';
+                button.onclick = newGame;
+                message.appendChild(button);
+            }
+            message.style.display = 'flex';
+        }
+
+        function hideMessage() {
+            document.getElementById('message').style.display = 'none';
+        }
+
+        function newGame() {
+            hideMessage();
+            fetch('/new_game', { method: 'POST' })
+                .then(response => response.json())
+                .then(data => {
+                    gameState = data;
+                    updateTiles(data.matrix);
+                    updateScore(data.score);
+                });
+        }
+
+        function move(direction) {
+            if (!gameState || gameState.game_over) return;
+            
+            fetch('/move', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ direction: direction })
+            })
+            .then(response => response.json())
+            .then(data => {
+                gameState = data;
+                updateTiles(data.matrix);
+                updateScore(data.score);
+                
+                if (data.win) {
+                    showMessage('你赢了！', true);
+                } else if (data.game_over) {
+                    showMessage('游戏结束！', true);
+                }
+            });
+        }
+
+        document.addEventListener('keydown', function(e) {
+            switch(e.key) {
+                case 'ArrowUp':
+                case 'w':
+                case 'W':
+                    e.preventDefault();
+                    move('w');
+                    break;
+                case 'ArrowDown':
+                case 's':
+                case 'S':
+                    e.preventDefault();
+                    move('s');
+                    break;
+                case 'ArrowLeft':
+                case 'a':
+                case 'A':
+                    e.preventDefault();
+                    move('a');
+                    break;
+                case 'ArrowRight':
+                case 'd':
+                case 'D':
+                    e.preventDefault();
+                    move('d');
+                    break;
+                case 'n':
+                case 'N':
+                    newGame();
+                    break;
+            }
+        });
+
+        window.onload = newGame;
+    </script>
+</body>
+</html>
